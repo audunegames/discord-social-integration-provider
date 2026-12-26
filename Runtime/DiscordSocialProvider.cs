@@ -21,20 +21,27 @@ namespace Audune.Social.Discord
     /// Returns the static instance of the Discord social provider.
     /// </summary>
     public static DiscordSocialProvider current => _current;
-    
-    
+
+
     // Variables
     [SerializeField, Tooltip("The Discord Application ID")]
     private ulong _discordApplicationId;
-    
+
     // Internal state
     private Client _client;
     private LoggingSeverity _loggingSeverity = LoggingSeverity.None;
     private bool _initialized = false;
-    
+
     private readonly Dictionary<Type, object> _richPresenceAdapters = new Dictionary<Type, object>();
-    
-    
+
+
+    /// <summary>
+    /// Event that is invoked when the current Discord user accepts an activity invite.
+    /// </summary>
+    /// <seealso href="https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Client.html#a587d1c6d0352eba397c888987aa58418"/>
+    public event Action<string> onActivityJoin;
+
+
     /// <summary>
     /// Returns the Discord Application ID.
     /// </summary>
@@ -45,39 +52,40 @@ namespace Audune.Social.Discord
     /// </summary>
     public LoggingSeverity loggingSeverity {
       get => _loggingSeverity;
-      set =>  _loggingSeverity = value;
+      set => _loggingSeverity = value;
     }
-    
+
     /// <inheritdoc/>
     public override bool isInitialized => _initialized;
-    
-    
+
+
     /// <inheritdoc/>
     protected override void Awake()
     {
       base.Awake();
-      
+
       // Set the static instance
       if (_current == null)
         _current = this;
       else
         Destroy(gameObject);
     }
-    
+
     /// <inheritdoc/>
     public override async void OnEnableSocialProvider()
     {
       base.OnEnableSocialProvider();
-      
+
       // Create the client
       _client = new Client();
 
       // Add event handlers
       _client.AddLogCallback(OnLogMessage, _loggingSeverity);
-      
+      _client.SetActivityJoinCallback(OnActivityJoin);
+
       // Set the application identifier
       _client.SetApplicationId(_discordApplicationId);
-      
+
       // Check if the user is set
       var currentUser = await GetCurrentUser();
       if (currentUser == null)
@@ -85,22 +93,22 @@ namespace Audune.Social.Discord
         Debug.LogError("[Discord] Could not initialize the Discord client", this);
         return;
       }
-      
+
       // Set the initialized state
       _initialized = true;
 
       // Log the successful initialization
       Debug.Log("[Discord] Successfully initialized the Discord client", this);
     }
-    
+
     /// <inheritdoc/>
     public override void OnDisableSocialProvider()
     {
       base.OnDisableSocialProvider();
-      
+
       // Dispose of the client
       _client.Dispose();
-      
+
       // Check if the client is initialized
       if (!_initialized)
         return;
@@ -108,7 +116,41 @@ namespace Audune.Social.Discord
       // Log the successful disposal
       Debug.Log("[Discord] Successfully disposed of the Discord client", this);
     }
-    
+
+
+    #region Managing launch commands
+    /// <summary>
+    /// Registers the launch command for the Discord client.
+    /// </summary>
+    /// <param name="command">The command to register.</param>
+    /// <returns>Whether the launch command was registered successfully.</returns>
+    /// <seealso href="https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Client.html#ab9c86e52f15246f53fda62abfaad7d73"/>
+    public bool RegisterLaunchCommand(string command = null)
+    {
+      // Check if the client is initialized
+      if (!_initialized)
+        return false;
+
+      // Register the launch command
+      return _client.RegisterLaunchCommand(_discordApplicationId, command ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Registers the launch Steam application for the Discord client.
+    /// </summary>
+    /// <param name="steamApplicationId">The Steam application to register.</param>
+    /// <returns>Whether the launch Steam application was registered successfully.</returns>
+    /// <seealso href="https://discord.com/developers/docs/social-sdk/classdiscordpp_1_1Client.html#a45b2c791c5b06f77d457dacb53dfba40"/>
+    public bool RegisterLaunchSteamApplication(uint steamApplicationId)
+    {
+      // Check if the client is initialized
+      if (!_initialized)
+        return false;
+      
+      // Register the launch Steam application
+      return _client.RegisterLaunchSteamApplication(_discordApplicationId, steamApplicationId);
+    }
+    #endregion
     
     #region Managing rich presence adapters
     /// <summary>
@@ -210,6 +252,15 @@ namespace Audune.Social.Discord
     {
       if (!result.Successful())
         Debug.LogError($"[Discord] Error in API call: (Code {result.ErrorCode()}) {result.Error()}");
+    }
+
+    /// <summary>
+    /// Handles accepting an activity invite
+    /// </summary>
+    /// <param name="joinSecret">The join secret from the rich presence</param>
+    private void OnActivityJoin(string joinSecret)
+    {
+      onActivityJoin?.Invoke(joinSecret);
     }
     #endregion
   }
