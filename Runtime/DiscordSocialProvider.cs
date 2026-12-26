@@ -182,12 +182,7 @@ namespace Audune.Social.Discord
     /// <inheritdoc/>
     public void ClearRichPresence()
     {
-      // Check if the client is initialized
-      if (!_initialized)
-        return;
-      
-      // Update the rich presence
-      _client.UpdateRichPresence(null, OnLogResult);
+      // Do nothing, because Discord doesn't support clearing rich presence
     }
     #endregion
     
